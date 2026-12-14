@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1aff2b59de2c4a0c96d6b848990b46af, type: 3}
+  m_Name: Cypher
+  m_EditorClassIdentifier: 
+  teamNumber: 4661
+  teamName: Cypher
+  robotImage: {fileID: 21300000, guid: f686864645ac1ae4fbcceed791051b7c, type: 3}
+  mainRobot:
+    displayName: Cypher
+    robotPrefab: {fileID: 6298983941077525503, guid: cce7f14887a6e474585d8e5b44fa61cd,
+      type: 3}
+    mainMenuPrefab: {fileID: 6009619462887840324, guid: beac00f619da9d14696b1a43008d80fa,
+      type: 3}
+    spawnSelectionPrefab: {fileID: 5942790190745777761, guid: ef89ea945a5a7224fa799a50b6c8b0f8,
+      type: 3}
+    preloadGamePiece: {fileID: 2185987706872048638, guid: 970bdf84a203d9a4b8dc602974341a07,
+      type: 3}
+    tutorialCards:
+    - {fileID: 8213991308288591467, guid: 85b4355f59c3e084cb757ec7521e1d85, type: 3}
+    - {fileID: 4249651953092002, guid: 639bacb0e0c8b2248aafd005f18f5212, type: 3}
+    - {fileID: 645054798468546078, guid: 36abb55dc06bd8d4da187d100c2865e3, type: 3}
+  alternateRobots:
+  - displayName: Shmebulock
+    robotPrefab: {fileID: 995633499565254911, guid: 63c16b76246b4e14aa28e890357ce2d8,
+      type: 3}
+    mainMenuPrefab: {fileID: 1772216780785665755, guid: c451765ef2af7f246be16c60fd1b6d06,
+      type: 3}
+    spawnSelectionPrefab: {fileID: 5037430372361973087, guid: 0418cd6ebc9651f48bcf559457a89a64,
+      type: 3}
+    preloadGamePiece: {fileID: 2185987706872048638, guid: 970bdf84a203d9a4b8dc602974341a07,
+      type: 3}
+    tutorialCards:
+    - {fileID: 3713443488817475017, guid: 314395a2b7bd98c48a5b665761b04234, type: 3}
+    - {fileID: 706519868349522242, guid: 2d09193fcc90a094f8dbf739abeaf7c7, type: 3}
+    - {fileID: 3815157459843860050, guid: f4e795961a242e841a785da9459d5ba8, type: 3}
+    autoClimbs: 0
+  autoClimbs: 0
