@@ -58,22 +58,11 @@ public class CypherOffseason : ReefscapeCommandRobotBase
     [SerializeField] private float climberDeployAngle = -90f;
     [SerializeField] private float climberClimbedAngle = 10f;
 
-    [Header("Climb grab")]
-    [Tooltip("Grab zone just outside the left bumper. Make it bigger for more tolerance.")]
+    [Header("Climb cage detection (screen text and wheel hold only, it never attaches anything)")]
+    [Tooltip("Area just outside the left bumper where a cage can be.")]
     [SerializeField] private BoxCollider climbGrabTrigger;
-    [Tooltip("When you press climb the second time (pull), hook onto a cage anywhere inside the grab zone.")]
-    [SerializeField] private bool autoGrabCage = true;
-
-    [Tooltip("How high (m) the robot pulls itself off the floor once it has the cage.")]
-    [SerializeField] private float climbLiftHeight = 0.18f;
-    [Tooltip("How fast (m/s) it pulls itself up.")]
-    [SerializeField] private float climbLiftSpeed = 0.15f;
-    [Tooltip("Seconds the climber gets to swing out before it can grab.")]
-    [SerializeField] private float climbDeployTime = 0.6f;
 
     private OverlapBoxBounds _grabBounds;
-    private Vector3 _latchStart;
-    private float _climbEnterTime;
 
     [Header("Intakes")]
     [SerializeField] private ReefscapeGamePieceIntake coralIntake;
@@ -221,7 +210,7 @@ public class CypherOffseason : ReefscapeCommandRobotBase
             if (useArmNoWrap) pid.noWrap(gapMiddle);
         }
         UpdateUnwind();
-        if (climber != null) climber.SetTargetAngle(_climberTarget).withAxis(JointAxis.X);
+        if (climber != null && !_winchOn) climber.SetTargetAngle(_climberTarget).withAxis(JointAxis.X);
         UpdateCenterOfMass();
         UpdateStationDrop();
         PassThroughCoralInsideRobot();
@@ -405,7 +394,6 @@ public class CypherOffseason : ReefscapeCommandRobotBase
         return null;
     }
 
-    /// <summary>Hooks the climber to the cage, like the real latch closing.</summary>
     [Header("Climb check (on screen)")]
     [Tooltip("Shows a small box in the game view: is the robot off the ground, is the cage hooked, and would the climb score 12 right now.")]
     [SerializeField] private bool showClimbStatus = true;
@@ -427,108 +415,163 @@ public class CypherOffseason : ReefscapeCommandRobotBase
             }
         bool onGround = _touchingProp != null && (bool)_touchingProp.GetValue(_driveCtl);
         bool cageIn = _scoringProp != null && (bool)_scoringProp.GetValue(_climbScorer);
-        bool hooked = _hook != null;
+        bool inHead = CageInHead() != null;
         if (_climbStyle == null)
             _climbStyle = new GUIStyle(GUI.skin.box) { fontSize = 18, alignment = TextAnchor.UpperLeft, richText = true };
         string Line(bool ok, string yes, string no) => ok ? "<color=#4CFF4C>" + yes + "</color>" : "<color=#FF5A5A>" + no + "</color>";
         string text = "Shmebulock climb\n" +
-                      Line(hooked, "Cage hooked", "Cage not hooked") + "\n" +
-                      Line(cageIn, "Cage in score zone", "Cage not in score zone") + "\n" +
+                      (Climbed()
+                          ? Line(inHead, "Holding the cage", "Missed the cage")
+                          : Line(inHead, "LOCKED IN THE CAGE: press climb to close", "Not locked: push the cage in until the rod catches it")) + "\n" +
                       Line(!onGround, "OFF THE GROUND (floating)", "Touching the ground") + "\n" +
                       (cageIn && !onGround ? "<b><color=#4CFF4C>= 12 pts if it ends like this</color></b>" : "<color=#FFD24C>= park (2 pts) if in barge zone</color>");
-        GUI.Box(new Rect(12, 12, 330, 120), text, _climbStyle);
+        GUI.Box(new Rect(12, 12, 400, 100), text, _climbStyle);
     }
 
-    private bool TryLatchCage()
-    {
-        if (_hook != null) return true;
-        if (!autoGrabCage || _body == null) return false;
-        if (Time.time - _climbEnterTime < climbDeployTime) return false;
-        var cage = FindCageInReach();
-        if (cage == null) return false;
-
-        _climberTf = transform.Find("ClimbPivotOffset/Climber");
-        var climberBody = _climberTf != null ? _climberTf.GetComponent<Rigidbody>() : null;
-        _cageBody = cage.GetComponentInParent<Rigidbody>();
-        if (climberBody == null || _cageBody == null) return false;
-
-        // REAL physics: the climber head physically holds the top of the cage (a rigid hook joint).
-        // Nothing else holds the robot up - the cage hangs on its chain from the barge, and the climber
-        // motor rotating against that cage is what lifts the robot (and tips the cage over).
-        _hook = _cageBody.gameObject.AddComponent<FixedJoint>();
-        _hook.connectedBody = climberBody;
-        _hook.enableCollision = false;
-        _hook.enablePreprocessing = false;
-
-        // The climber can't collide with the thing it is holding; the cage still hits the rest of the robot.
-        IgnoreCageVsClimber(cage, true);
-        StiffenChain(true);
-        SetClimberWinch(true);
-        return true;
-    }
-
-    private FixedJoint _hook;
+    // ---- The climb: contact only ----
+    // Like the real robot: the arm swings out flat beside the left bumper, the driver pushes the arrow
+    // between the cage posts (110 mm arrow, 119 mm gap), and the climb button closes the arm. The arrow
+    // turns inside the cage until it jams on the posts, tips the cage over the robot, and the chain then
+    // carries the robot. Nothing is attached by code: miss the cage and the arm just closes on air.
+    private Transform _climberTf, _head;
     private Rigidbody _cageBody;
-    private Transform _climberTf;
-    private Collider[] _cageAssemblyCols, _cagePassCols;
     private ConfigurableJoint _climberJoint;
     private JointDrive _climberDriveBefore;
-
-    /// <summary>The climber winch: a strong motor on the climber hinge (a real deep-climb gearbox holds
-    /// the whole robot). It drives the climber to the climbed angle against the robot's weight.</summary>
-    private void SetClimberWinch(bool on)
-    {
-        if (_climberTf == null) return;
-        if (_climberJoint == null) _climberJoint = _climberTf.GetComponent<ConfigurableJoint>();
-        if (_climberJoint == null) return;
-        if (on)
-        {
-            _climberDriveBefore = _climberJoint.angularXDrive;
-            _climberJoint.rotationDriveMode = RotationDriveMode.XYAndZ;
-            _climberJoint.angularXDrive = new JointDrive
-            {
-                positionSpring = winchStiffness,
-                positionDamper = winchDamping,
-                maximumForce = winchMaxTorque
-            };
-        }
-        else
-        {
-            _climberJoint.angularXDrive = _climberDriveBefore;
-            _climberJoint.targetRotation = Quaternion.identity;
-        }
-    }
-
-    [Header("Climb winch (real physics)")]
-    [SerializeField] private float winchStiffness = 60000f;
-    [SerializeField] private float winchDamping = 2500f;
-    [SerializeField] private float winchMaxTorque = 8000f;
-    [Tooltip("Degrees per second the winch turns the climber while pulling.")]
-    [SerializeField] private float winchSpeed = 60f;
-
+    private bool _winchOn;
     private float _winchAngle;
 
-    /// <summary>Winch: walk the climber's target from where it hooked toward the climbed angle.</summary>
+    [Header("Climb motor")]
+    [SerializeField] private float winchStiffness = 60000f;
+    [SerializeField] private float winchDamping = 2500f;
+    [Tooltip("Most torque (Nm) the climb gearbox can give.")]
+    [SerializeField] private float winchMaxTorque = 2500f;
+    [Tooltip("Degrees per second the climb motor turns the arm while closing.")]
+    [SerializeField] private float winchSpeed = 45f;
+
+    /// <summary>The cage the arrow is really inside of (pushed all the way in, with the rod up behind the post), or null.</summary>
+    private Rigidbody CageInHead()
+    {
+        if (_head == null) _head = transform.Find("ClimbPivotOffset/Climber/ClimbCollider_Head");
+        var cage = _cageBody;
+        if (cage == null)
+        {
+            var post = FindCageInReach();
+            cage = post != null ? post.GetComponentInParent<Rigidbody>() : null;
+        }
+        if (cage == null || _head == null) return null;
+        var down = -cage.transform.up;
+        float along = Vector3.Dot(_head.position - cage.position, down);
+        if (along < 0.14f || along > 0.74f) return null; // above the top plate or below the bottom plate
+        var toCage = cage.position + down * along - _head.position;
+        float depth = Vector3.Dot(toCage, _head.forward), side = Vector3.Dot(toCage, _head.up);
+        return Mathf.Abs(side) < 0.045f && depth > -0.08f && (_cageBody != null ? depth < 0.03f : depth < -0.005f && RodUp()) ? cage : null;
+    }
+
+    private float ClimberAngle()
+    {
+        if (_climberTf == null) _climberTf = transform.Find("ClimbPivotOffset/Climber");
+        var f = _climberTf.localRotation * Vector3.forward;
+        return Mathf.Atan2(-f.y, f.z) * Mathf.Rad2Deg;
+    }
+
+    /// <summary>Closes the arm with the climb motor. Whatever the arrow is touching decides what happens.</summary>
     private void WinchUp()
     {
-        if (_hook == null || _climberJoint == null) return;
-        HoldDriveStill();
-        if (!_winchStarted) { _winchAngle = climberDeployAngle; _winchStarted = true; }
-        _winchAngle = Mathf.MoveTowards(_winchAngle, climberClimbedAngle, winchSpeed * Time.deltaTime);
+        if (!_winchOn)
+        {
+            _climberTf = transform.Find("ClimbPivotOffset/Climber");
+            _climberJoint = _climberTf != null ? _climberTf.GetComponent<ConfigurableJoint>() : null;
+            if (_climberJoint == null) return;
+            _climberDriveBefore = _climberJoint.angularXDrive;
+            _climberJoint.rotationDriveMode = RotationDriveMode.XYAndZ;
+            _winchAngle = ClimberAngle();
+            _winchOn = true;
+            StartCoroutine(Ratchet());
+        }
+        if (_cageBody == null)
+        {
+            _cageBody = CageInHead();
+            if (_cageBody != null) StiffenChain(true);
+        }
+        if (_cageBody != null) CoastWheels();
+        TurnWinch(climberClimbedAngle);
+    }
+
+    private void TurnWinch(float to)
+    {
+        // The motor can't run far ahead of the arm: if something blocks it, it stalls at its torque limit.
+        float real = ClimberAngle();
+        _winchAngle = Mathf.MoveTowards(_winchAngle, to, winchSpeed * Time.deltaTime);
+        _winchAngle = Mathf.Clamp(_winchAngle, real - 8f, real + 8f);
+        HoldWinch();
+    }
+
+    // The locking rod (part 25o-11-19): the real robot's one-way catch. It hangs on the bolt between the two
+    // yellow spacers, on a real hinge with a spring. The cage post next to the robot pushes it down on the way
+    // in, then the spring lifts it behind the post, and the stop bolt keeps it from swinging past, so the cage
+    // can't slide off the arrow. It is only pulled down again to let the cage go after the robot is back down.
+    private HingeJoint _rod;
+    private bool _rodPulled;
+
+    private Quaternion _rodRest;
+
+    /// <summary>Degrees the rod has swung up from its drawn position. HingeJoint.angle is wrong on a moving arm.</summary>
+    private float RodAngle()
+    {
+        if (_rod == null) return 0f;
+        var f = Quaternion.Inverse(_rodRest) * (_rod.transform.localRotation * Vector3.forward);
+        return Mathf.Atan2(-f.y, f.z) * Mathf.Rad2Deg;
+    }
+
+    private bool RodUp() => _rod != null && RodAngle() > _rod.limits.max - 12f;
+
+    private void UpdateRod()
+    {
+        if (_rod == null)
+        {
+            var t = transform.Find("ClimbPivotOffset/Climber/ClimbRod");
+            if (t != null) _rod = t.GetComponent<HingeJoint>();
+            if (_rod == null) return;
+            _rodRest = _head != null ? _head.localRotation : t.parent.Find("ClimbCollider_Head").localRotation;
+        }
+        bool pull = _climberParked || (_unwinding && ClimberAngle() > 115f);
+        if (pull == _rodPulled) return;
+        _rodPulled = pull;
+        var spring = _rod.spring;
+        spring.targetPosition = pull ? _rod.limits.min : _rod.limits.max;
+        _rod.spring = spring;
+    }
+
+    /// <summary>The ratchet: MoSim weakens every motor when the robot is disabled at the end of the match, but
+    /// a real climber is held up by a ratchet, so this keeps the arm where it is until the driver opens it.</summary>
+    private IEnumerator Ratchet()
+    {
+        var step = new WaitForFixedUpdate();
+        while (_winchOn) { HoldWinch(); yield return step; }
+    }
+
+    private void HoldWinch()
+    {
+        if (!_winchOn || _climberJoint == null) return;
+        _climberJoint.targetAngularVelocity = Vector3.zero;
+        _climberJoint.angularXDrive = new JointDrive
+        {
+            positionSpring = winchStiffness,
+            positionDamper = winchDamping,
+            maximumForce = winchMaxTorque
+        };
         // ConfigurableJoint target: inverse of the wanted local rotation (joint built at 0).
         _climberJoint.targetRotation = Quaternion.Inverse(Quaternion.Euler(_winchAngle, 0f, 0f));
     }
 
-    private bool _winchStarted;
-
-    // While hanging, a real robot's drive is off. Here the swerve kept running, so a wheel that still
-    // brushed the carpet spun the whole hanging robot around. Command the drive to zero every tick.
+    // While the climber pulls, the wheels are in coast: they point at the cage and roll with the robot, so
+    // the chain can pull it in underneath instead of fighting braked wheels.
     private Component _drive;
     private System.Reflection.MethodInfo _overrideInput;
     private object _robotPerspective;
     private float _angularDragBefore = -1f;
 
-    private void HoldDriveStill()
+    private void CoastWheels()
     {
         if (_drive == null)
             foreach (var c in GetComponents<Component>())
@@ -542,7 +585,12 @@ public class CypherOffseason : ReefscapeCommandRobotBase
                         _robotPerspective = System.Enum.GetValues(enumType).GetValue(0);
                     }
                 }
-        if (_overrideInput != null) _overrideInput.Invoke(_drive, new object[] { 0f, 0f, 0f, _robotPerspective });
+        if (_overrideInput != null && _body != null)
+        {
+            var v = Vector3.ClampMagnitude(transform.InverseTransformDirection(_body.velocity) * 0.7f, 0.5f);
+            float side = _unwinding ? v.x : Mathf.Min(v.x, -coastCreep);
+            _overrideInput.Invoke(_drive, new object[] { v.z, side, _body.angularVelocity.y * Mathf.Rad2Deg * 0.7f, _robotPerspective });
+        }
         // The chain lets the robot twist like a real hanging robot; a bit of air/chain friction settles it.
         if (_body != null)
         {
@@ -551,33 +599,13 @@ public class CypherOffseason : ReefscapeCommandRobotBase
         }
     }
 
+    [Tooltip("The wheels creep towards the cage this fast (m/s) while closing, which also points them the right way.")]
+    [SerializeField] private float coastCreep = 0.05f;
     [Tooltip("Angular drag on the robot while it hangs, so twisting on the chain settles instead of spinning.")]
     [SerializeField] private float hangingAngularDrag = 4f;
 
-    private void IgnoreCageVsClimber(Component cage, bool ignore)
-    {
-        if (ignore)
-        {
-            var rb = cage.GetComponentInParent<Rigidbody>();
-            var assembly = rb != null && rb.transform.parent != null ? rb.transform.parent : cage.transform;
-            _cageAssemblyCols = assembly.GetComponentsInChildren<Collider>(true);
-        }
-        if (_cageAssemblyCols == null || _climberTf == null) return;
-        if (ignore || _cagePassCols == null)
-        {
-            // The climber holds the cage, and the top of the cage swings in past the elevator tower. If it
-            // caught on the tower the climber stopped short and the robot sank back onto the carpet.
-            // The bumpers and the low frame still hit the cage.
-            var pass = new System.Collections.Generic.List<Collider>(_climberTf.GetComponentsInChildren<Collider>(true));
-            foreach (var col in GetComponentsInChildren<Collider>(true))
-                if (col != null && !pass.Contains(col) && transform.InverseTransformPoint(col.bounds.center).y > 0.4f) pass.Add(col);
-            _cagePassCols = pass.ToArray();
-        }
-        foreach (var a in _cageAssemblyCols)
-            foreach (var b in _cagePassCols)
-                if (a != null && b != null && !b.isTrigger) Physics.IgnoreCollision(a, b, ignore);
-        if (!ignore) _cageAssemblyCols = null;
-    }
+    [Tooltip("Physics solver passes while the chain carries the robot. Too few and the chain stretches like rubber.")]
+    [SerializeField] private int chainSolverPasses = 200;
 
     /// <summary>The field chain is a string of light links; with a 97 kg robot on it PhysX lets the
     /// links pull apart. Joint projection keeps the chain at its real length while we hang.</summary>
@@ -589,38 +617,45 @@ public class CypherOffseason : ReefscapeCommandRobotBase
             j.enableProjection = on;
             j.projectionDistance = 0.005f;
             j.projectionAngle = 5f;
+            // The field limits the cage's carabiner to 45 degrees of swing, so a tipped cage jams against it
+            // and pries the robot over. A real carabiner swivels freely on the eyebolt.
+            if (on && (j.connectedBody == _cageBody || j.gameObject == _cageBody.gameObject))
+            {
+                var free = j.swing1Limit; free.limit = 175f; j.swing1Limit = free;
+                free = j.swing2Limit; free.limit = 175f; j.swing2Limit = free;
+            }
         }
         // More solver passes for the chain and the robot while they carry the whole weight.
         foreach (var rb in _cageBody.transform.parent.GetComponentsInChildren<Rigidbody>(true))
-            rb.solverIterations = on ? 40 : Physics.defaultSolverIterations;
-
+            rb.solverIterations = on ? chainSolverPasses : Physics.defaultSolverIterations;
+        foreach (var rb in GetComponentsInChildren<Rigidbody>(true))
+            rb.solverIterations = on ? chainSolverPasses : Physics.defaultSolverIterations;
     }
 
     // ---- Getting down (pressing climb a third time) ----
-    // Like the real robot: the winch unwinds, lowering the robot back onto the carpet with the climber
-    // still in the cage. Only once it's down does the climber let go of the cage. The climber then stays
-    // open around the cage, so you can't just reverse out; it folds once the cage is out of reach.
+    // The motor turns the arm back out, which lowers the robot onto the carpet. The arrow is then still
+    // between the posts, so the driver has to back out of the cage. The arm folds once the cage is out of reach.
     private bool _unwinding, _climberParked;
 
     private void StartUnwind()
     {
-        if (_hook == null) { ReleaseCage(); return; }
+        if (!_winchOn) return;
+        // Closed on air: nothing to lower, just fold back in.
+        if (_cageBody == null) { ReleaseCage(); _climberTarget = climberStowAngle; return; }
         _unwinding = true;
     }
 
     private void UpdateUnwind()
     {
         // Climb pressed a third time: still hooked, but no longer in the climbed state.
-        if (_hook != null && !_unwinding && !Climbed()) StartUnwind();
+        if (_winchOn && !_unwinding && !Climbed()) StartUnwind();
         if (_unwinding)
         {
             _climberTarget = climberDeployAngle;
-            if (_hook == null || _climberJoint == null) { _unwinding = false; _climberParked = true; return; }
-            HoldDriveStill();
-            _winchAngle = Mathf.MoveTowards(_winchAngle, climberDeployAngle, winchSpeed * Time.deltaTime);
-            _climberJoint.targetRotation = Quaternion.Inverse(Quaternion.Euler(_winchAngle, 0f, 0f));
-            bool atDeploy = _climberTf != null &&
-                            Quaternion.Angle(_climberTf.localRotation, Quaternion.Euler(climberDeployAngle, 0f, 0f)) < 8f;
+            if (!_winchOn || _climberJoint == null) { _unwinding = false; _climberParked = true; return; }
+            if (_cageBody != null) CoastWheels();
+            TurnWinch(climberDeployAngle);
+            bool atDeploy = Mathf.Abs(Mathf.DeltaAngle(ClimberAngle(), climberDeployAngle)) < 8f;
             if (Mathf.Abs(_winchAngle - climberDeployAngle) < 0.5f && atDeploy)
             {
                 ReleaseCage();
@@ -643,14 +678,14 @@ public class CypherOffseason : ReefscapeCommandRobotBase
 
     private void ReleaseCage()
     {
-        _winchStarted = false;
         if (_body != null && _angularDragBefore >= 0f) { _body.angularDrag = _angularDragBefore; _angularDragBefore = -1f; }
-        if (_hook == null) return;
-        Destroy(_hook);
-        _hook = null;
-        SetClimberWinch(false);
-        StiffenChain(false);
-        IgnoreCageVsClimber(null, false);
+        if (_winchOn && _climberJoint != null)
+        {
+            _climberJoint.angularXDrive = _climberDriveBefore;
+            _climberJoint.targetRotation = Quaternion.identity;
+        }
+        _winchOn = false;
+        if (_cageBody != null) StiffenChain(false);
         _cageBody = null;
     }
 
@@ -668,6 +703,8 @@ public class CypherOffseason : ReefscapeCommandRobotBase
     private void MuteIdleDriveAudio()
     {
         PassThroughCoralInsideRobot();
+        UpdateRod();
+        HoldWinch();
         if (_body == null) return;
         if (_driveAudio == null || _driveAudio.Length == 0) _driveAudio = GetComponents<AudioSource>();
         bool idle = _body.velocity.magnitude < driveSoundMinSpeed && _body.angularVelocity.magnitude < driveSoundMinTurn;
@@ -1013,7 +1050,7 @@ public class CypherOffseason : ReefscapeCommandRobotBase
             .OnCheckTransition(() => new StowState(this));
 
         InState<ClimbState>()
-            .OnEnter(() => { _unwinding = false; _climberParked = false; ReleaseCage(); _climbEnterTime = Time.time; })
+            .OnEnter(() => { _unwinding = false; _climberParked = false; ReleaseCage(); })
             .OnMechanisms(() =>
             {
                 SetSetpoint(stow);
@@ -1022,14 +1059,12 @@ public class CypherOffseason : ReefscapeCommandRobotBase
             .OnGamePiece(() => StowPieces());
 
         InState<ClimbedState>()
-            .OnEnter(() => TryLatchCage())
             .OnExit(StartUnwind)
             .OnMechanisms(() =>
             {
                 SetSetpoint(stow);
                 _climberTarget = climberClimbedAngle;
-                // You pressed climb again to pull: if the cage is (or comes) inside the grab zone, hook on and pull up.
-                TryLatchCage();
+                // Second press closes the arm, whether or not the cage is in it.
                 WinchUp();
             })
             .OnGamePiece(() => StowPieces());
