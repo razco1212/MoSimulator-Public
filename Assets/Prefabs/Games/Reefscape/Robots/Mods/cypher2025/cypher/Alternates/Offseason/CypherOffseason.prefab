@@ -95179,7 +95179,7 @@ MonoBehaviour:
   bargePlace: {fileID: 11400000, guid: 322c1e2bb1ca81f4080a184746fec5d8, type: 2}
   climberStowAngle: 0
   climberDeployAngle: 110
-  climberClimbedAngle: -20
+  climberClimbedAngle: -10
   climbGrabTrigger: {fileID: 6607989449246563059}
   autoGrabCage: 1
   climbLiftHeight: 0.18
@@ -95207,22 +95207,28 @@ MonoBehaviour:
   frameCenterOfMass: {x: 0, y: 0.08, z: 0}
   intakeElevatorTolerance: 1
   intakeArmTolerance: 6
+  armLowerReefDistance: 1.75
+  lowAlgaeUnder: {x: 0, y: 60}
+  lowAlgaeOver: {x: 20, y: 95}
+  highAlgaeUnder: {x: 0, y: 75}
+  highAlgaeOver: {x: 24, y: 95}
+  algaeSweepDistance: 1.5
+  lowAlgaeSweepTime: 0.7
+  highAlgaeSweepTime: 0.05
   funnelFacingAngle: 60
   funnelDirection: {x: 0, y: 0, z: -1}
   disableTilt: 0
-  funnelAimPoint: {x: 0.22, y: 0.6, z: -0.22}
-  coralMass: 1.5
-  coralDrag: 1.25
-  minDropStrength: 3
-  maxDropStrength: 14
+  showClimbStatus: 1
   winchStiffness: 60000
   winchDamping: 2500
-  winchMaxTorque: 2000
+  winchMaxTorque: 8000
   winchSpeed: 60
+  hangingAngularDrag: 4
   driveSoundMinSpeed: 0.08
   driveSoundMinTurn: 0.15
   upperVolumeCenter: {x: 0, y: 0.98, z: 0}
   upperVolumeSize: {x: 0.86, y: 1.64, z: 0.86}
+  seatedDistance: 0.015
   rollerSpinSpeed: 1800
 --- !u!114 &7259343690703921807
 MonoBehaviour:

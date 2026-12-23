@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: be1409438a6844eea96767966da7413b, type: 3}
+  m_Name: Sandy
+  m_EditorClassIdentifier: 
+  teamNumber: 4661
+  teamName: Cypher
+  robotImage: {fileID: 21300000, guid: 242a175b10699be45952aeeedf619adb, type: 3}
+  mainRobot:
+    displayName: Sandy
+    robotPrefab: {fileID: 712696763032934420, guid: f509d566c3085464187cae903b927411,
+      type: 3}
+    mainMenuPrefab: {fileID: 4902353070634275477, guid: 00b5b33ad518c7c40942284ed6191403,
+      type: 3}
+    spawnSelectionPrefab: {fileID: 8751907193173538909, guid: e6a706b119ec39d4983b1bf7b6650450,
+      type: 3}
+    preloadGamePiece: {fileID: 2886892246794840118, guid: 96adc4350dc09d942b6bf56af73710ca,
+      type: 3}
+    tutorialCards:
+    - {fileID: 2677886270594804745, guid: 30227a3ad7ddd9542a535c7eeca02c03, type: 3}
+    - {fileID: 5861807044808738125, guid: c0ad31b243e923d4cad77f1c3a1aa229, type: 3}
+    - {fileID: 1604750850582255996, guid: 4e2946fb24e7dc74192d6a460dc664c1, type: 3}
+  alternateRobots:
+  - displayName: 2026 Offseason
+    robotPrefab: {fileID: 2855724597974650588, guid: daa579a00d78a9e4797a62f02610d30b,
+      type: 3}
+    mainMenuPrefab: {fileID: 4191013380858049457, guid: 72d74dbf2e8239349879b085f18bcb44,
+      type: 3}
+    spawnSelectionPrefab: {fileID: 6548737914960866829, guid: da0308d3d2491e445be103576be3cb50,
+      type: 3}
+    preloadGamePiece: {fileID: 2886892246794840118, guid: 96adc4350dc09d942b6bf56af73710ca,
+      type: 3}
+    tutorialCards:
+    - {fileID: 737000017293781263, guid: 52f80815eaaeb6c448a2e532c8b2bc30, type: 3}
+    - {fileID: 2893610310543432220, guid: 822cdc58bffe8a544aec7cfffdcc9d07, type: 3}
+    - {fileID: 7628290070467313953, guid: 2c131d2bea1021a439b65a33d63cfaee, type: 3}

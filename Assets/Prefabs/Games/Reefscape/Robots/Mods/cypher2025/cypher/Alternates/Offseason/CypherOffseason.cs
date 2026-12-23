@@ -14,7 +14,7 @@ using UnityEngine;
 /// 4661 Shmebulock (2025 offseason): swerve, a single-stage elevator with a pivoting arm on top.
 /// Coral comes from the coral station through the funnel into the end effector.
 /// L3 and L4 push the coral back out the side it came in; L1 and L2 push it out the other side.
-/// The algae buttons only move the elevator and arm (to knock algae off the reef), no algae intake.
+/// The algae buttons sweep the arm up under the algae to knock it off the reef, no algae intake.
 /// Deep climb with the arm on the left side. All heights and angles live in the Setpoint assets.
 /// </summary>
 public class CypherOffseason : ReefscapeCommandRobotBase
@@ -207,11 +207,14 @@ public class CypherOffseason : ReefscapeCommandRobotBase
 
     private void UpdateJoints()
     {
-        if (elevator != null) elevator.SetTarget(_elevatorTarget);
+        float height = _elevatorTarget, angle = _armTarget;
+        AlignOnAlgae();
+        HoldArmClearOfReef(ref height, ref angle);
+        if (elevator != null) elevator.SetTarget(height);
         if (arm != null)
         {
             // Keep the target inside the arm's travel; the blocked gap is the rest of the circle.
-            float target = Mathf.Clamp(_armTarget, armMinAngle, armMaxAngle);
+            float target = Mathf.Clamp(angle, armMinAngle, armMaxAngle);
             float gapMiddle = armMaxAngle + (360f - (armMaxAngle - armMinAngle)) * 0.5f;
             var pid = arm.SetTargetAngle(target).withAxis(JointAxis.X);
             if (flipArmDirection) pid = pid.flipDirection();
@@ -222,6 +225,101 @@ public class CypherOffseason : ReefscapeCommandRobotBase
         UpdateCenterOfMass();
         UpdateStationDrop();
         PassThroughCoralInsideRobot();
+    }
+
+    [Header("Reef protection")]
+    [Tooltip("With the arm up over the reef, it won't come back down until the robot is this far (m) from the middle of the reef. Otherwise it would sweep through the branches, knock the coral off and tip the robot.")]
+    [SerializeField] private float armLowerReefDistance = 1.75f;
+    private Transform[] _reefs;
+    private bool _armHeld;
+    private float _heldHeight, _heldAngle;
+
+    private void HoldArmClearOfReef(ref float height, ref float angle)
+    {
+        bool comingDown = ArmAngle() > 70f && angle < 70f;
+        if (!comingDown || !FacingCloseReef(armLowerReefDistance)) { _armHeld = false; return; }
+        if (!_armHeld)
+        {
+            _armHeld = true;
+            _heldAngle = ArmAngle();
+            _heldHeight = elevator != null ? elevator.GetElevatorHeight().Value : height;
+        }
+        height = Mathf.Max(height, _heldHeight);
+        angle = _heldAngle;
+    }
+
+    [Header("Knocking algae off (x = elevator inches, y = arm degrees)")]
+    [SerializeField] private Vector2 lowAlgaeUnder = new Vector2(0f, 60f);
+    [SerializeField] private Vector2 lowAlgaeOver = new Vector2(20f, 95f);
+    [SerializeField] private Vector2 highAlgaeUnder = new Vector2(0f, 75f);
+    [SerializeField] private Vector2 highAlgaeOver = new Vector2(24f, 95f);
+    [Tooltip("The sweep starts once the robot is this close (m) to the middle of the reef.")]
+    [SerializeField] private float algaeSweepDistance = 1.5f;
+    [Tooltip("Seconds the low algae lift takes. Slower rocks the robot less.")]
+    [SerializeField] private float lowAlgaeSweepTime = 0.7f;
+    [Tooltip("The high algae sits tighter in the branches and needs a quick flick.")]
+    [SerializeField] private float highAlgaeSweepTime = 0.05f;
+    private bool _algaeSweeping;
+    private float _sweepStart;
+
+    /// <summary>Pressing straight on the algae only pushes it deeper into the reef, so the arm waits
+    /// under it and sweeps up once the robot is against the reef. Backing away gets it ready again.</summary>
+    private void KnockAlgae(Vector2 under, Vector2 over, float seconds)
+    {
+        _centerOnAlgae = true;
+        if (!_algaeSweeping)
+        {
+            bool ready = Mathf.Abs(ArmAngle() - under.y) < 6f &&
+                         (elevator == null || Mathf.Abs(elevator.GetElevatorHeight().Value - under.x) < 1.5f);
+            _algaeSweeping = ready && FacingCloseReef(algaeSweepDistance);
+            _sweepStart = Time.time;
+        }
+        else if (!FacingCloseReef(armLowerReefDistance)) _algaeSweeping = false;
+        var pose = _algaeSweeping ? Vector2.Lerp(under, over, (Time.time - _sweepStart) / Mathf.Max(seconds, 0.01f)) : under;
+        _elevatorTarget = pose.x;
+        _armTarget = pose.y;
+    }
+
+    private bool _centerOnAlgae;
+    private Games.Reefscape.Components.ReefscapeAutoAlign _autoAlign;
+    private Games.Reefscape.FieldScripts.AlignNode[] _reefFaces;
+
+    /// <summary>Auto align goes to a branch, but the algae sits between the two branches. While an algae
+    /// button is active, shift the target over so either auto align button lines up on the algae.</summary>
+    private void AlignOnAlgae()
+    {
+        if (_autoAlign == null) _autoAlign = GetComponent<Games.Reefscape.Components.ReefscapeAutoAlign>();
+        if (_autoAlign == null) return;
+        if (!_centerOnAlgae) { _autoAlign.ResetOffset(); return; }
+        _centerOnAlgae = false;
+        if (_reefFaces == null) _reefFaces = FindObjectsOfType<Games.Reefscape.FieldScripts.AlignNode>();
+        Games.Reefscape.FieldScripts.AlignNode face = null; float best = float.MaxValue;
+        foreach (var f in _reefFaces)
+        {
+            if (f == null || f.LeftNode == null || f.RightNode == null) continue;
+            float d = (f.transform.position - transform.position).sqrMagnitude;
+            if (d < best) { best = d; face = f; }
+        }
+        if (face == null) return;
+        var node = (_autoAlign.IsRightFace() ? face.RightNode : face.LeftNode).transform;
+        var middle = (face.LeftNode.transform.position + face.RightNode.transform.position) * 0.5f;
+        _autoAlign.SetOffset(0f, (Quaternion.Inverse(node.rotation) * (middle - node.position)).x, 0f);
+    }
+
+    private bool FacingCloseReef(float distance)
+    {
+        if (_reefs == null)
+        {
+            var blue = GameObject.Find("BlueReef"); var red = GameObject.Find("RedReef");
+            _reefs = new[] { blue != null ? blue.transform : null, red != null ? red.transform : null };
+        }
+        foreach (var reef in _reefs)
+        {
+            if (reef == null) continue;
+            var to = reef.position - transform.position; to.y = 0f;
+            if (to.magnitude < distance && Vector3.Angle(transform.forward, to) < 75f) return true;
+        }
+        return false;
     }
 
     /// <summary>Direction of the end effector from the arm pivot, in degrees (0 = straight down).</summary>
@@ -291,70 +389,11 @@ public class CypherOffseason : ReefscapeCommandRobotBase
     [Tooltip("Locks the robot flat (no pitch/roll). Turn off to bring back real tipping physics.")]
     [SerializeField] private bool disableTilt = true;
 
-    [Header("Station aim")]
-    [Tooltip("Point (robot space) the human player throws at: the middle of the funnel opening.")]
-    [SerializeField] private Vector3 funnelAimPoint = new Vector3(0.22f, 0.60f, -0.22f);
-    [SerializeField] private float coralMass = 1.5f;
-    [SerializeField] private float coralDrag = 1.25f;
-    [SerializeField] private float minDropStrength = 3f;
-    [SerializeField] private float maxDropStrength = 14f;
-
-    private Transform _funnelTarget;
-    private float _defaultDropStrength = -1f;
-
     private void UpdateStationDrop()
     {
         if (CurrentCoralStationMode == null || _stationDropDistance < 0f) return;
         bool wantCoral = Intaking() && !_coralController.HasPiece() && IntakeReady() && FunnelFacesStation();
         CurrentCoralStationMode.DropDistance = wantCoral ? _stationDropDistance : 0f;
-    }
-
-    /// <summary>The station always throws in the same direction, so pick the throw strength whose arc
-    /// passes through the funnel opening at the robot's current distance.</summary>
-    private float StrengthToHitFunnel()
-    {
-        var spawn = NearestStationSpawn();
-        if (spawn == null || _funnelTarget == null) return _defaultDropStrength;
-        var dir = spawn.forward;
-        var flat = new Vector3(dir.x, 0f, dir.z);
-        float ch = flat.magnitude;
-        if (ch < 0.05f) return _defaultDropStrength;
-        flat /= ch;
-        var to = _funnelTarget.position - spawn.position;
-        float d = Vector3.Dot(new Vector3(to.x, 0f, to.z), flat);   // horizontal range along the throw
-        float h = -to.y;                                            // how far below the spawn
-        float g = -Physics.gravity.y;
-        float denom = 2f * ch * ch * (h + d * dir.y / ch);
-        if (d <= 0.05f || denom <= 0f) return minDropStrength;
-        float v = Mathf.Sqrt(g * d * d / denom);
-        // Coral has linear drag, so it slows down in the air; throw a bit harder to make up for it.
-        float t = d / (v * ch);
-        v *= 1f + coralDrag * t * 0.5f;
-        return Mathf.Clamp(v * coralMass, minDropStrength, maxDropStrength);
-    }
-
-    private Component _nearestStation;
-    private System.Reflection.FieldInfo _spawnField;
-
-    private Transform NearestStationSpawn()
-    {
-        FunnelFacesStation(); // fills _stations
-        if (_stations == null) return null;
-        Transform nearest = null; float best = float.MaxValue;
-        foreach (var s in _stations)
-        {
-            if (s == null) continue;
-            float d = (s.position - transform.position).sqrMagnitude;
-            if (d < best) { best = d; nearest = s; }
-        }
-        if (nearest == null) return null;
-        Component st = null;
-        foreach (var mb in nearest.GetComponents<MonoBehaviour>())
-            if (mb != null && mb.GetType().Name == "CoralStation") st = mb;
-        if (st == null) return null;
-        if (_spawnField == null)
-            _spawnField = st.GetType().GetField("coralSpawnpoint", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-        return _spawnField != null ? _spawnField.GetValue(st) as Transform : null;
     }
 
     /// <summary>The cage collider inside the grab trigger, if any.</summary>
@@ -377,7 +416,7 @@ public class CypherOffseason : ReefscapeCommandRobotBase
 
     private void OnGUI()
     {
-        if (!showClimbStatus || !Application.isPlaying) return;
+        if (!showClimbStatus || !Application.isPlaying || !(Climb() || Climbed() || _unwinding)) return;
         if (_driveCtl == null)
             foreach (var c in GetComponents<Component>())
             {
@@ -431,7 +470,7 @@ public class CypherOffseason : ReefscapeCommandRobotBase
     private FixedJoint _hook;
     private Rigidbody _cageBody;
     private Transform _climberTf;
-    private Collider[] _cageAssemblyCols;
+    private Collider[] _cageAssemblyCols, _cagePassCols;
     private ConfigurableJoint _climberJoint;
     private JointDrive _climberDriveBefore;
 
@@ -524,9 +563,18 @@ public class CypherOffseason : ReefscapeCommandRobotBase
             _cageAssemblyCols = assembly.GetComponentsInChildren<Collider>(true);
         }
         if (_cageAssemblyCols == null || _climberTf == null) return;
-        var climberCols = _climberTf.GetComponentsInChildren<Collider>(true);
+        if (ignore || _cagePassCols == null)
+        {
+            // The climber holds the cage, and the top of the cage swings in past the elevator tower. If it
+            // caught on the tower the climber stopped short and the robot sank back onto the carpet.
+            // The bumpers and the low frame still hit the cage.
+            var pass = new System.Collections.Generic.List<Collider>(_climberTf.GetComponentsInChildren<Collider>(true));
+            foreach (var col in GetComponentsInChildren<Collider>(true))
+                if (col != null && !pass.Contains(col) && transform.InverseTransformPoint(col.bounds.center).y > 0.4f) pass.Add(col);
+            _cagePassCols = pass.ToArray();
+        }
         foreach (var a in _cageAssemblyCols)
-            foreach (var b in climberCols)
+            foreach (var b in _cagePassCols)
                 if (a != null && b != null && !b.isTrigger) Physics.IgnoreCollision(a, b, ignore);
         if (!ignore) _cageAssemblyCols = null;
     }
@@ -562,6 +610,8 @@ public class CypherOffseason : ReefscapeCommandRobotBase
 
     private void UpdateUnwind()
     {
+        // Climb pressed a third time: still hooked, but no longer in the climbed state.
+        if (_hook != null && !_unwinding && !Climbed()) StartUnwind();
         if (_unwinding)
         {
             _climberTarget = climberDeployAngle;
@@ -937,13 +987,15 @@ public class CypherOffseason : ReefscapeCommandRobotBase
             .OnMechanisms(() => SetSetpoint(CoralStillComingIn() ? intake : l4))
             .OnGamePiece(() => StowPieces(CoralStillComingIn() && IntakeReady()));
 
-        // Algae buttons: just a height and an angle to knock algae off the reef.
+        // Algae buttons: wait under the algae, then sweep up at the reef to flick it off.
         InState<LowAlgaeState>()
-            .OnMechanisms(() => SetSetpoint(lowAlgae))
+            .OnEnter(() => _algaeSweeping = false)
+            .OnMechanisms(() => KnockAlgae(lowAlgaeUnder, lowAlgaeOver, lowAlgaeSweepTime))
             .OnGamePiece(() => StowPieces());
 
         InState<HighAlgaeState>()
-            .OnMechanisms(() => SetSetpoint(highAlgae))
+            .OnEnter(() => _algaeSweeping = false)
+            .OnMechanisms(() => KnockAlgae(highAlgaeUnder, highAlgaeOver, highAlgaeSweepTime))
             .OnGamePiece(() => StowPieces());
 
         InState<ProcessorState>()
