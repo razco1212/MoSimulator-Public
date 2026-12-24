@@ -13,12 +13,11 @@ MonoBehaviour:
   m_Name: cypher2025
   m_EditorClassIdentifier: 
   modpackName: cypher2025
-  modpackVersion: 1.0.2
+  modpackVersion: 1.1.0
   authorName: razco1212
-  description: 'Team 4661 Cypher''s 2025 REEFSCAPE robot: a swerve drive, a pivoting
-    arm that scores coral on L1 and L3 straight from the human player station, and
-    an over-the-bumper intake that scores algae in the Processor. Cypher can carry
-    a coral and an algae at the same time.'
-  thumbnail: {fileID: 21300000, guid: 7c9d4b8a02255444cad54f0f76def152, type: 3}
+  description: 'FRC team 4661 Cypher''s two 2025 REEFSCAPE robots. Luxo: scores coral
+    on L1 and L3 and algae in the Processor. Shmebulock (2025 Offseason): scores
+    coral on L1, L2, L3 and L4, knocks algae off the reef and climbs the deep cage.'
+  thumbnail: {fileID: 21300000, guid: 1c807da20577a0f4eb3de05b0425453e, type: 3}
   robots:
   - {fileID: 11400000, guid: d453e99c6be66c5468ba88a0f2cded13, type: 2}

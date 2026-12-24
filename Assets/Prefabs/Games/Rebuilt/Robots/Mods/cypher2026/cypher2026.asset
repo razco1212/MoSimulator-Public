@@ -15,7 +15,10 @@ MonoBehaviour:
   modpackName: cypher2026
   modpackVersion: 1.0.0
   authorName: razco1212
-  description: 'FRC 4661 Cypher - 2026 robots: Sandy and 2026 Offseason'
-  thumbnail: {fileID: 21300000, guid: 93cfa9641672e27458b21d509ab7fd1b, type: 3}
+  description: 'FRC team 4661 Cypher''s two 2026 REBUILT robots. Sandy: folding intake,
+    a hopper that closes as it empties, and low enough to drive under the trench.
+    2026 Offseason: an always-open hopper with a stretchy elastic cover, shooting
+    about 10 fuel a second.'
+  thumbnail: {fileID: 21300000, guid: 360cce9a28c86aa42a297d7b5b832c5c, type: 3}
   robots:
   - {fileID: 11400000, guid: c12f51eb5856ebc49981b2990e255501, type: 2}

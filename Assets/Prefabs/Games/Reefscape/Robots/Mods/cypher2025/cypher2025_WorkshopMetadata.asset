@@ -13,12 +13,92 @@ MonoBehaviour:
   m_Name: cypher2025_WorkshopMetadata
   m_EditorClassIdentifier: 
   modpack: {fileID: 11400000, guid: 5fe6150b47f71224f8ee48a4893e3361, type: 2}
-  title: 'Official 2025 cypher mode '
-  description: 'Team 4661 Cypher''s 2025 REEFSCAPE robot: a swerve drive, a pivoting
-    arm that scores coral on L1 and L3 straight from the human player station, and
-    an over-the-bumper intake that scores algae in the Processor. Cypher can carry
-    a coral and an algae at the same time.'
-  previewImage: {fileID: 2800000, guid: 59dd62097cfb80d4ab6ef12b9dbe9493, type: 3}
+  title: 'Cypher 4661 | 2025 REEFSCAPE Robots: Luxo + Shmebulock'
+  description: '[h1]FRC 4661 Cypher - 2025 REEFSCAPE robots[/h1]
+
+    Two robots
+    in one mod, built from our real CAD.
+
+
+    [h2]Luxo[/h2]
+
+    [list]
+
+    [*]Takes
+    coral from the human player station
+
+    [*]Scores coral on L1 and L3
+
+    [*]Picks
+    up algae from the floor and scores it in the Processor (Barge button)
+
+    [*]Can
+    carry a coral and an algae at the same time
+
+    [/list]
+
+
+    [h2]Shmebulock
+    (2025 Offseason)[/h2]
+
+    [list]
+
+    [*]Takes coral from the human player station
+    and scores on L1, L2, L3 and L4
+
+    [*]Knocks algae off the reef
+
+    [*]Deep
+    climb with real physics: open the climber, push the cage in until it says LOCKED,
+    press Climb again
+
+    [/list]
+
+
+    [h2]Default controls (Xbox / keyboard)[/h2]
+
+    [list]
+
+    [*]Drive
+    and turn: sticks / WASD and J L
+
+    [*]Intake: Left trigger / Shift
+
+    [*]Score:
+    Right trigger / K
+
+    [*]L1, L2, L3, L4: A, B, X, Y / U, I, O, P
+
+    [*]Auto
+    align left and right: bumpers / Q and E
+
+    [*]Switch between coral and algae
+    mode: D-pad up / ;
+
+    [*]Climb: D-pad down / C
+
+    [/list]
+
+    In algae mode,
+    B and X go to the reef algae and Y is the Barge button.
+
+
+    [h2]Good to know[/h2]
+
+    [list]
+
+    [*]Shmebulock
+    is the alternate version of Luxo, pick it on the robot select screen
+
+    [*]Turn
+    on vanity bumpers for our black and yellow 4661 bumpers
+
+    [/list]
+
+
+    Our
+    2026 robots, Sandy and 2026 Offseason, are in a separate mod.'
+  previewImage: {fileID: 2800000, guid: 1c807da20577a0f4eb3de05b0425453e, type: 3}
   tags: []
   visibility: 0
   publishedFileId: 3854321588

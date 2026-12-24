@@ -1,0 +1,104 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 01ffd97bda344b518d04b8600ee71ef6, type: 3}
+  m_Name: cypher2026_WorkshopMetadata
+  m_EditorClassIdentifier: 
+  modpack: {fileID: 11400000, guid: ca809b625e6955a40b171b5d0bdd5524, type: 2}
+  title: 'Cypher 4661 | 2026 REBUILT Robots: Sandy + 2026 Offseason'
+  description: '[h1]FRC 4661 Cypher - 2026 REBUILT robots[/h1]
+
+    Two robots in
+    one mod, built from our real CAD.
+
+
+    [h2]Sandy[/h2]
+
+    [list]
+
+    [*]Folding
+    intake, and a hopper that closes as it empties
+
+    [*]Fits under the trench,
+    even with a full hopper
+
+    [*]Stop, then hold AutoShoot: it turns to the hub
+    and shoots
+
+    [/list]
+
+
+    [h2]2026 Offseason[/h2]
+
+    [list]
+
+    [*]Always-open
+    hopper with an elastic cover that stretches as it fills
+
+    [*]Shoots about
+    10 fuel a second
+
+    [*]The intake slowly closes while shooting to push the
+    fuel in
+
+    [/list]
+
+
+    The fuel really rolls through the intake, hopper and
+    shooter with physics.
+
+
+    [h2]Default controls (Xbox / keyboard)[/h2]
+
+    [list]
+
+    [*]Drive
+    and turn: sticks / WASD and J L
+
+    [*]Intake: Left trigger / Shift
+
+    [*]AutoShoot
+    (hold): Right trigger / K
+
+    [*]AutoPass: Right bumper / E
+
+    [*]Shoot straight
+    ahead: Left bumper / Q
+
+    [*]Stow the intake: D-pad down / Z
+
+    [/list]
+
+
+    [h2]Good
+    to know[/h2]
+
+    [list]
+
+    [*]2026 Offseason is the alternate version of Sandy,
+    pick it on the robot select screen
+
+    [*]Both robots stop to shoot, they don''t
+    shoot while driving
+
+    [*]Turn on vanity bumpers for our black and yellow 4661
+    bumpers
+
+    [/list]
+
+
+    Our 2025 robots, Luxo and Shmebulock, are in a separate
+    mod.'
+  previewImage: {fileID: 2800000, guid: 360cce9a28c86aa42a297d7b5b832c5c, type: 3}
+  tags: []
+  visibility: 0
+  publishedFileId: 0
+  autoBumpPatchOnBuild: 0
